@@ -8,3 +8,4 @@
 - [x] CP4 — Cloud build scaffold (Capacitor + GitHub Actions macOS, simulator build only; signing/TestFlight not written). Native speech branch in index.html. All UNTESTED.
 - [x] CP5 — Repo pancakeezy/reflow-reader (private) created; ios workflow run #2 on macos-latest = Success (1m 6s, simulator build). macos-14 label failed. Next: signing/TestFlight (needs Apple Developer account), lock-screen controls, voice.
 - [x] CP6 — Repo recreated PUBLIC (no-reply author email); Pages live at https://pancakeezy.github.io/reflow-reader/ ; SW active, 15 files precached incl. pdf.js + fonts. Not yet tested on a real iPhone / airplane mode. Old private repo deleted.
+- [~] CP7 — Natural voice (Kokoro-82M q8 via worker, <audio> playback, prefetch 4 sentences, pauses). Works on desktop but single-thread WASM = ~0.4x real time (too slow). Added COOP/COEP via SW for multithreading; testing on Pages. Fallback = built-in voice. Unverified on iPhone.

@@ -135,7 +135,10 @@ select{flex:1;min-height:44px;border-radius:10px;background:var(--card);color:va
     </div>
     <div class="speeds" id="speeds" role="group" aria-label="Speed"></div>
     <div class="ctl" style="margin:8px 0 0"><label for="voice">Voice</label><select id="voice"></select></div>
-    <div class="note"><span class="tag">Simulated</span> Uses your browser's built-in speech. The native app would use a bundled, tuned voice, with screen-off playback and lock-screen controls.</div>
+    <div class="ctl" style="margin:8px 0 0"><label>Natural</label><button class="btn" id="nvBtn" style="flex:1"></button></div>
+    <div class="ctl" id="nvRow" style="margin:8px 0 0"><label for="nvVoice">Narrator</label><select id="nvVoice"><option value="bm_fable">Fable · British, storyteller</option><option value="bm_george">George · British, steady</option><option value="bm_lewis">Lewis · British, warm</option><option value="bm_daniel">Daniel · British, calm</option><option value="bf_emma">Emma · British, female</option><option value="am_michael">Michael · American</option></select></div>
+    <div class="note" id="nvNote"></div>
+    <div class="note"><span class="tag">Simulated</span> The voice list above is your browser's built-in speech. The native app would use a bundled, tuned voice, with screen-off playback and lock-screen controls.</div>
   </div>
 </section>
 
@@ -418,17 +421,71 @@ function renderCard(){
   for(let i=b.from;i<=b.to;i++)h+=`<span class="${i===pos?'nowp':i<pos?'ctx':''}">${esc(S[i].t)}</span> `;
   $('#lcard').innerHTML=h;const n=$('#lcard .nowp');n&&n.scrollIntoView({block:'center',behavior:'smooth'});
 }
-function startListen(){listenOpen=true;show('ls');renderSpeeds();renderCard();updateProg();$('#lProg').style.width=pos/Math.max(1,S.length-1)*100+'%';play()}
+function startListen(){listenOpen=true;show('ls');renderSpeeds();nvUi();renderCard();updateProg();$('#lProg').style.width=pos/Math.max(1,S.length-1)*100+'%';play()}
 $('#listenBtn').onclick=()=>{if(!playing)pos=topSentence();startListen()};
 $('#lsBack').onclick=()=>{listenOpen=false;stop();show('rdr');mark();scrollToSent(pos)};
 // Inside the native iPhone app (Capacitor) use the native speech plugin with the 'playback' audio category so it keeps going with the screen off.
 const NT=()=>window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.TextToSpeech;
-function play(){if(!syn&&!NT()){toast('Speech is not supported in this browser');return}playing=true;ui();speak()}
-function stop(){playing=false;tok++;syn&&syn.cancel();NT()&&NT().stop().catch(()=>{});ui();persist()}
+/* ---------- Natural (neural) voice: Kokoro in a worker, played through an <audio> element (gives real lock-screen controls) ---------- */
+const NV={w:null,ready:false,loading:false,id:0,pend:new Map(),clips:new Map(),rtf:0,prog:0};
+const nvA=new Audio();nvA.preservesPitch=true;nvA.setAttribute('playsinline','');
+const nvOn=()=>db.set.nvOn&&NV.ready;
+function wavUrl(f,sr,pad){const n=f.length+Math.round(pad*sr),b=new ArrayBuffer(44+n*2),v=new DataView(b);const ws=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};ws(0,'RIFF');v.setUint32(4,36+n*2,true);ws(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);ws(36,'data');v.setUint32(40,n*2,true);for(let i=0;i<f.length;i++){const s=Math.max(-1,Math.min(1,f[i]));v.setInt16(44+i*2,s<0?s*32768:s*32767,true)}return URL.createObjectURL(new Blob([b],{type:'audio/wav'}))}
+const SILENT=wavUrl(new Float32Array(2400),24000,0);
+function nvLoad(){
+  if(NV.ready||NV.loading)return;NV.loading=true;NV.failed=false;nvUi();
+  try{NV.w=new Worker('voice-worker.js',{type:'module'})}catch(e){NV.loading=false;$('#nvNote').textContent='This browser cannot run the natural voice.';return}
+  NV.w.onmessage=e=>{const m=e.data;
+    if(m.t==='prog'){const p=m.p;if(p&&p.status==='progress'&&p.total){NV.files=NV.files||{};NV.files[p.file]=[p.loaded,p.total];let l=0,t=0;for(const k in NV.files){l+=NV.files[k][0];t+=NV.files[k][1]}NV.prog=Math.round(l/t*100);nvUi()}}
+    else if(m.t==='ready'){NV.ready=true;NV.loading=false;db.set.nvDown=true;db.set.nvOn=true;save();nvUi();toast('Natural voice ready')}
+    else if(m.t==='audio'){const p=NV.pend.get(m.id);if(p){NV.pend.delete(m.id);NV.rtf=(m.samples.length/m.sr)/(m.ms/1000);p.res({samples:m.samples,sr:m.sr})}}
+    else if(m.t==='err'){if(m.id){const p=NV.pend.get(m.id);p&&p.rej(new Error(m.msg));NV.pend.delete(m.id)}else{NV.loading=false;NV.failed=true;nvUi();$('#nvNote').textContent='Voice failed to load: '+m.msg}}};
+  NV.w.onerror=ev=>{NV.loading=false;NV.failed=true;nvUi();$('#nvNote').textContent='Voice failed to start (needs internet the first time).'};
+  NV.w.postMessage({t:'load'});
+}
+function nvGen(text,voice){return new Promise((res,rej)=>{const id=++NV.id;NV.pend.set(id,{res,rej});NV.w.postMessage({t:'gen',id,text,voice})})}
+function nvClip(i){
+  const voice=db.set.nvVoice||'bm_fable',k=voice+'|'+i;
+  if(!NV.clips.has(k)){
+    const last=BLK[S[i].b],pad=last.to===i?(last.k==='p'?0.7:0.95):0.28;
+    NV.clips.set(k,nvGen(S[i].t,voice).then(a=>wavUrl(a.samples,a.sr,pad)));
+  }
+  return NV.clips.get(k);
+}
+function nvTrim(){for(const [k,p] of NV.clips){const i=+k.split('|')[1];if(i<pos-2||i>pos+6){NV.clips.delete(k);p.then(u=>URL.revokeObjectURL(u)).catch(()=>{})}}}
+async function nvSpeak(my){
+  try{
+    const u=await nvClip(pos);if(my!==tok||!playing)return;
+    for(let k=1;k<=4;k++)if(pos+k<S.length)nvClip(pos+k).catch(()=>{});
+    nvA.src=u;nvA.defaultPlaybackRate=nvA.playbackRate=db.set.rate;nvA.onended=()=>{nvTrim();advance(my)};
+    await nvA.play();nvUi();
+  }catch(e){if(my===tok&&playing){toast('Natural voice error; switching to built-in');db.set.nvOn=false;save();nvUi();speak()}}
+}
+function nvUi(){
+  const b=$('#nvBtn');if(!b)return;
+  if(NV.loading)b.textContent=NV.prog?`Downloading… ${NV.prog}%`:'Loading voice…';
+  else if(!db.set.nvDown)b.textContent='Download natural voice (~90 MB)';
+  else b.textContent=db.set.nvOn?'Natural voice: ON (tap to turn off)':'Natural voice: OFF (tap to turn on)';
+  b.disabled=NV.loading;
+  $('#nvVoice').value=db.set.nvVoice||'bm_fable';
+  const n=$('#nvNote');if(!NV.failed)n.textContent=NV.ready&&NV.rtf?`Voice speed here: ${NV.rtf.toFixed(1)}× real time${NV.rtf<1?' (too slow for smooth playback; use the built-in voice)':''}. Works offline once downloaded.`:db.set.nvDown?'Downloaded. Works offline.':'One-time download over Wi-Fi. Then it works offline.';
+}
+$('#nvBtn').onclick=()=>{
+  if(!db.set.nvDown){nvLoad();return}
+  db.set.nvOn=!db.set.nvOn;save();nvUi();if(db.set.nvOn&&!NV.ready)nvLoad();if(playing)speak();
+};
+$('#nvVoice').onchange=e=>{db.set.nvVoice=e.target.value;save();NV.clips.clear();if(playing)speak()};
+if(db.set.nvDown&&db.set.nvOn)setTimeout(nvLoad,1500);
+
+function play(){if(!syn&&!NT()&&!db.set.nvOn){toast('Speech is not supported in this browser');return}
+  if(db.set.nvOn){nvA.src=SILENT;nvA.play().catch(()=>{})}  // unlock the audio element inside the tap
+  playing=true;ui();speak()}
+function stop(){playing=false;tok++;syn&&syn.cancel();NT()&&NT().stop().catch(()=>{});nvA.pause();ui();persist()}
 function advance(my){if(my!==tok||!playing)return;if(pos<S.length-1){pos++;afterMove();speak()}else{stop();toast('End of document')}}
 function ui(){syncMedia();$('#play').textContent=playing?'⏸':'▶';$('#play').setAttribute('aria-label',playing?'Pause':'Play');$('#lkP').textContent=playing?'⏸':'▶'}
 function speak(){
-  tok++;const my=tok;syn&&syn.cancel();
+  tok++;const my=tok;syn&&syn.cancel();nvA.pause();
+  if(db.set.nvOn){if(NV.ready){nvSpeak(my)}else{nvLoad();toast('Loading natural voice…');const t=setInterval(()=>{if(my!==tok||!playing)return clearInterval(t);if(NV.ready){clearInterval(t);nvSpeak(my)}},400)}return}
   if(NT()){NT().stop().catch(()=>{}).then(()=>NT().speak({text:S[pos].t,lang:'en-US',rate:db.set.rate,pitch:1,volume:1,category:'playback'})).then(()=>advance(my)).catch(()=>{});return}
   const u=new SpeechSynthesisUtterance(S[pos].t);const v=voices.find(v=>v.name===db.set.voice);if(v){u.voice=v;u.lang=v.lang}
   u.rate=db.set.rate;u.pitch=1;
@@ -460,7 +517,10 @@ window.addEventListener('pagehide',()=>{if(curId&&curId!=='__tmp')persist()});
 
 /* ---------- boot ---------- */
 ensureSample();applySet();renderLib();
-if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{
+  // once the worker controls the page, reload one time so the isolation headers apply (needed for multi-threaded voice)
+  if(!self.crossOriginIsolated&&navigator.serviceWorker.controller&&!sessionStorage.getItem('rr.iso')){sessionStorage.setItem('rr.iso','1');location.reload()}
+}).catch(()=>{});
 </script>
 </body>
 </html>
