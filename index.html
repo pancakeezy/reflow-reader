@@ -533,9 +533,10 @@ const sEl=i=>rd.querySelector(`.s[data-i="${i}"]`);
 async function openDoc(id,o={}){
   if(opening)return;opening=true;
   try{
-    const m=db.docs[id];if(!m)return;
+    if(!db.docs[id])return;
     let d=await loadText(id);
     if(!d&&id==='sample'&&await addSample())d=await loadText('sample');
+    const m=db.docs[id];if(!m)return;
     if(!d){showErr('This document is missing','Its text is no longer stored on this device. Import the PDF again.');return}
     if((d.v||1)<2)d=await upgrade(id,d);
     if(playing)stop();closeOrigDoc();
