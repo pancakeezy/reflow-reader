@@ -71,7 +71,7 @@ select{flex:1;min-height:44px;border-radius:10px;background:var(--card);color:va
 .tport{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:8px 0}
 .tp{width:76px;height:76px;border-radius:50%;background:var(--acc);color:#fff;font-size:32px}
 .tp2{width:64px;height:64px;border-radius:50%;background:var(--bg);border:1px solid var(--line);font-size:11px;font-weight:600;display:flex;flex-direction:column;align-items:center;justify-content:center}.tp2 b{font-size:20px}
-.speeds{display:flex;gap:6px}.speeds .btn{flex:1;min-height:44px;padding:0;font-size:14px}.speeds .sel{background:var(--acc);color:#fff;border-color:var(--acc)}
+.speeds{display:flex;gap:6px}.speeds{align-items:center}.speeds .btn{flex:none;width:48px;min-height:48px;padding:0;font-size:22px}.speeds input{flex:1;min-width:0}.speeds .sel{background:var(--acc);color:#fff;border-color:var(--acc)}
 .note{font-size:11px;color:var(--mut);margin-top:8px;line-height:1.4}
 /* original */
 .orig{position:absolute;inset:0;background:#2b2b2b;z-index:30;display:none;flex-direction:column}.orig.on{display:flex}
@@ -419,8 +419,14 @@ function loadVoices(){
 const score=v=>(v.localService?10:0)+(/natural|neural|premium|enhanced|online/i.test(v.name)?20:0)+(/en-(GB|US)/i.test(v.lang)?3:0);
 if(syn){loadVoices();syn.onvoiceschanged=loadVoices}
 $('#voice').onchange=e=>{db.set.voice=e.target.value;save();if(playing)speak()};
-function renderSpeeds(){$('#speeds').innerHTML=RATES.map(r=>`<button class="btn${db.set.rate===r?' sel':''}" data-r="${r}" aria-label="Speed ${r}x">${r}×</button>`).join('')}
-$('#speeds').onclick=e=>{const b=e.target.closest('[data-r]');if(!b)return;db.set.rate=+b.dataset.r;save();renderSpeeds();if(playing)speak()};
+function setRate(r){
+  r=Math.round(Math.max(0.5,Math.min(3,r))*20)/20;db.set.rate=r;save();
+  const v=$('#spV'),sl=$('#spR');if(v)v.textContent=r.toFixed(2)+'×';if(sl)sl.value=r;
+  nvA.defaultPlaybackRate=nvA.playbackRate=r;               // natural voice: changes instantly
+  clearTimeout(setRate.t);if(playing&&!db.set.nvOn)setRate.t=setTimeout(speak,300);  // other voices restart the sentence
+}
+function renderSpeeds(){$('#speeds').innerHTML=`<button class="btn" id="spM" aria-label="Slower by 0.05">−</button><input type="range" id="spR" min="0.5" max="3" step="0.05" value="${db.set.rate}" aria-label="Speed">`+`<button class="btn" id="spP" aria-label="Faster by 0.05">＋</button><b id="spV" style="min-width:56px;text-align:center;font-size:15px">${db.set.rate.toFixed(2)}×</b>`;
+  $('#spR').oninput=e=>setRate(+e.target.value);$('#spM').onclick=()=>setRate(db.set.rate-0.05);$('#spP').onclick=()=>setRate(db.set.rate+0.05)}
 function renderCard(){
   const b=BLK[S[pos].b];let h='';const pb=BLK[S[pos].b-1];
   if(pb&&pb.k==='p'&&S[pos].b-1>=0){h+=`<div class="ctx">${esc(S[pb.to].t)}</div><br>`}
