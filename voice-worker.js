@@ -13,7 +13,7 @@ self.onmessage = e => {
         postMessage({ t: 'ready' });
       } else if (m.t === 'gen') {
         const t0 = performance.now();
-        const a = await tts.generate(m.text, { voice: m.voice, speed: 1 });
+        const a = await tts.generate(m.text, { voice: m.voice, speed: m.speed || 1 });
         postMessage({ t: 'audio', id: m.id, samples: a.audio, sr: a.sampling_rate, ms: performance.now() - t0 }, [a.audio.buffer]);
       }
     } catch (err) {

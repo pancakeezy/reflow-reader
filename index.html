@@ -67,7 +67,7 @@ select{flex:1;min-height:44px;border-radius:10px;background:var(--card);color:va
 #ls{background:var(--bg)}
 .lcard{flex:1;overflow-y:auto;padding:24px 26px;font-family:var(--font);font-size:25px;line-height:1.5}
 .lcard .ctx{color:var(--mut)}.lcard .nowp{background:var(--hl);border-radius:4px}
-.lctl{padding:10px 16px 22px;border-top:1px solid var(--line);background:var(--card)}
+.lctl{max-height:62%;overflow-y:auto;padding:10px 16px 22px;border-top:1px solid var(--line);background:var(--card)}
 .tport{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:8px 0}
 .tp{width:76px;height:76px;border-radius:50%;background:var(--acc);color:#fff;font-size:32px}
 .tp2{width:64px;height:64px;border-radius:50%;background:var(--bg);border:1px solid var(--line);font-size:11px;font-weight:600;display:flex;flex-direction:column;align-items:center;justify-content:center}.tp2 b{font-size:20px}
@@ -136,7 +136,12 @@ select{flex:1;min-height:44px;border-radius:10px;background:var(--card);color:va
     <div class="speeds" id="speeds" role="group" aria-label="Speed"></div>
     <div class="ctl" style="margin:8px 0 0"><label for="voice">Voice</label><select id="voice"></select></div>
     <div class="ctl" style="margin:8px 0 0"><label>Natural</label><button class="btn" id="nvBtn" style="flex:1"></button></div>
+    <details style="margin-top:6px"><summary class="btn" style="width:100%;margin-top:6px">Natural voice settings</summary>
     <div class="ctl" id="nvRow" style="margin:8px 0 0"><label for="nvVoice">Narrator</label><select id="nvVoice"><option value="bm_fable">Fable · British, storyteller</option><option value="bm_george">George · British, steady</option><option value="bm_lewis">Lewis · British, warm</option><option value="bm_daniel">Daniel · British, calm</option><option value="bf_emma">Emma · British, female</option><option value="am_michael">Michael · American</option></select></div>
+    <div class="ctl" style="margin:8px 0 0"><label for="nvPace">Pace</label><select id="nvPace"><option value="1">Brisk</option><option value="0.92">Steady (default)</option><option value="0.85">Slow</option></select></div>
+    <div class="ctl" style="margin:8px 0 0"><button class="btn" id="prepBtn" style="flex:1">Prepare next 10 min</button></div>
+    <div class="ctl" style="margin:8px 0 0"><button class="btn" id="lexBtn" style="flex:1">Pronunciations</button><button class="btn" id="clearPrep" style="flex:1">Clear prepared</button></div>
+    </details>
     <div class="note" id="nvNote"></div>
     <div class="note"><span class="tag">Simulated</span> The voice list above is your browser's built-in speech. The native app would use a bundled, tuned voice, with screen-off playback and lock-screen controls.</div>
   </div>
@@ -166,6 +171,7 @@ select{flex:1;min-height:44px;border-radius:10px;background:var(--card);color:va
   <div class="ctl"><label>Font</label><div class="seg" id="fontSeg"></div></div>
   <div class="note">Font is a free literary serif (EB Garamond / Literata) chosen to feel like a web-novel reader. It is not copied from any specific book app.</div>
 </div>
+<div class="sheet" id="lexSheet"><h3>Pronunciations</h3><div class="note" style="font-size:13px">One per line: <b>Word = how it should sound</b>, for example <i>Klein = Kline</i>. Applies to audio made from now on; prepared audio for that text is redone.</div><textarea id="lexTa" style="width:100%;height:150px;margin-top:8px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--fg);font:14px Inter,sans-serif;padding:10px" aria-label="Pronunciations"></textarea><button class="btn pri" id="lexSave" style="width:100%;margin-top:10px">Save</button></div>
 <div class="sheet" id="bmSheet"><h3>Bookmarks</h3><div id="bmList"></div></div>
 <div class="toast" id="toast"></div>
 </div>
@@ -430,7 +436,8 @@ const NT=()=>window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugin
 const NV={w:null,ready:false,loading:false,id:0,pend:new Map(),clips:new Map(),rtf:0,prog:0};
 const nvA=new Audio();nvA.preservesPitch=true;nvA.setAttribute('playsinline','');
 const nvOn=()=>db.set.nvOn&&NV.ready;
-function wavUrl(f,sr,pad){const n=f.length+Math.round(pad*sr),b=new ArrayBuffer(44+n*2),v=new DataView(b);const ws=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};ws(0,'RIFF');v.setUint32(4,36+n*2,true);ws(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);ws(36,'data');v.setUint32(40,n*2,true);for(let i=0;i<f.length;i++){const s=Math.max(-1,Math.min(1,f[i]));v.setInt16(44+i*2,s<0?s*32768:s*32767,true)}return URL.createObjectURL(new Blob([b],{type:'audio/wav'}))}
+function wavBlob(f,sr,pad){const n=f.length+Math.round(pad*sr),b=new ArrayBuffer(44+n*2),v=new DataView(b);const ws=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};ws(0,'RIFF');v.setUint32(4,36+n*2,true);ws(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);ws(36,'data');v.setUint32(40,n*2,true);for(let i=0;i<f.length;i++){const s=Math.max(-1,Math.min(1,f[i]));v.setInt16(44+i*2,s<0?s*32768:s*32767,true)}return new Blob([b],{type:'audio/wav'})}
+const wavUrl=(f,sr,pad)=>URL.createObjectURL(wavBlob(f,sr,pad));
 const SILENT=wavUrl(new Float32Array(2400),24000,0);
 function nvLoad(){
   if(NV.ready||NV.loading)return;NV.loading=true;NV.failed=false;nvUi();
@@ -443,23 +450,58 @@ function nvLoad(){
   NV.w.onerror=ev=>{NV.loading=false;NV.failed=true;nvUi();$('#nvNote').textContent='Voice failed to start (needs internet the first time).'};
   NV.w.postMessage({t:'load'});
 }
-function nvGen(text,voice){return new Promise((res,rej)=>{const id=++NV.id;NV.pend.set(id,{res,rej});NV.w.postMessage({t:'gen',id,text,voice})})}
-function nvClip(i){
-  const voice=db.set.nvVoice||'bm_fable',k=voice+'|'+i;
-  if(!NV.clips.has(k)){
-    const last=BLK[S[i].b],pad=last.to===i?(last.k==='p'?0.7:0.95):0.28;
-    NV.clips.set(k,nvGen(S[i].t,voice).then(a=>wavUrl(a.samples,a.sr,pad)));
-  }
-  return NV.clips.get(k);
+function nvGen(text,voice,speed){return new Promise((res,rej)=>{const id=++NV.id;NV.pend.set(id,{res,rej});NV.w.postMessage({t:'gen',id,text,voice,speed})})}
+/* Whole paragraphs (up to ~240 chars) are spoken in ONE pass, so rhythm and intonation carry across sentences. Highlight timing inside a chunk is estimated from sentence length. */
+const CH_MAX=240,hash=x=>{let h=0;for(const c of x)h=(h*31+c.charCodeAt(0))|0;return h};
+function chunks(b){const B=BLK[b];if(B.ch)return B.ch;const out=[];let a=B.from,len=0;for(let i=B.from;i<=B.to;i++){const l=S[i].t.length;if(i>a&&len+l+1>CH_MAX){out.push([a,i-1]);a=i;len=0}len+=l+1}out.push([a,B.to]);return B.ch=out}
+function chunkFor(i){return chunks(S[i].b).find(c=>i>=c[0]&&i<=c[1])}
+function nextChunk(c){const b=S[c[0]].b,L=chunks(b),k=L.findIndex(x=>x[0]===c[0]);if(k<L.length-1)return L[k+1];return BLK[b+1]?chunks(b+1)[0]:null}
+const pace=()=>db.set.nvPace||0.92,voiceId=()=>db.set.nvVoice||'bm_fable';
+function lexicon(){const m=[];(db.set.lex||'').split('\n').forEach(l=>{const q=l.split('=');if(q.length>=2&&q[0].trim())m.push([q[0].trim(),q.slice(1).join('=').trim()])});return m}
+function prep(t){
+  t=t.replace(/[“”]/g,'"').replace(/[‘’]/g,"'").replace(/\s*[—–]\s*/g,', ').replace(/…/g,'...').replace(/,\s*,/g,',').replace(/\s+/g,' ');
+  for(const [w,r] of lexicon())t=t.replace(new RegExp('\\b'+w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\b','g'),r);
+  return t}
+function chunkText(c){let t='';for(let i=c[0];i<=c[1];i++)t+=S[i].t+' ';return prep(t.trim())}
+const keyOf=c=>`${curId}|${voiceId()}|${pace()}|${hash(db.set.lex||'')}|${c[0]}`;
+// prepared audio is kept on the phone (IndexedDB) so it survives closing the app
+function idb2(){return NV.db||(NV.db=new Promise((res,rej)=>{const r=indexedDB.open('rr-clips',1);r.onupgradeneeded=()=>r.result.createObjectStore('c');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}))}
+async function cGet(k){try{const d=await idb2();return await new Promise(res=>{const q=d.transaction('c').objectStore('c').get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>res(null)})}catch(e){return null}}
+async function cPut(k,v){try{(await idb2()).transaction('c','readwrite').objectStore('c').put(v,k)}catch(e){}}
+async function cDel(k){try{(await idb2()).transaction('c','readwrite').objectStore('c').delete(k)}catch(e){}}
+async function cClearAll(){try{(await idb2()).transaction('c','readwrite').objectStore('c').clear();NV.clips.clear();toast('Prepared audio cleared')}catch(e){}}
+function nvClip(c){
+  const k=keyOf(c);if(NV.clips.has(k))return NV.clips.get(k);
+  const B=BLK[S[c[1]].b],padS=B.to===c[1]?(B.k==='p'?0.8:1.1):0.35;
+  const p=cGet(k).then(hit=>hit||nvGen(chunkText(c),voiceId(),pace()).then(a=>{const clip={blob:wavBlob(a.samples,a.sr,padS),speech:a.samples.length/a.sr,pad:padS};cPut(k,clip);return clip}));
+  NV.clips.set(k,p);p.catch(()=>NV.clips.delete(k));return p}
+function offsets(c,clip){let tot=0;const w=[];for(let i=c[0];i<=c[1];i++){const x=S[i].t.length+8;w.push(x);tot+=x}let acc=0;return w.map(x=>{const o=acc/tot*clip.speech;acc+=x;return o})}
+NV.hist=[];
+function nvDone(c){const k=keyOf(c);NV.hist.push(k);if(NV.hist.length>2){const o=NV.hist.shift();NV.clips.delete(o);cDel(o)}}
+async function nvFill(my){
+  if(NV.filling)return;NV.filling=true;
+  try{let c=nextChunk(chunkFor(pos)),ahead=0;while(c&&my===tok&&playing&&ahead<90){const clip=await nvClip(c);ahead+=clip.speech+clip.pad;c=nextChunk(c)}}catch(e){}
+  finally{NV.filling=false;if(playing&&my!==tok)nvFill(tok)}
 }
-function nvTrim(){for(const [k,p] of NV.clips){const i=+k.split('|')[1];if(i<pos-2||i>pos+6){NV.clips.delete(k);p.then(u=>URL.revokeObjectURL(u)).catch(()=>{})}}}
 async function nvSpeak(my){
   try{
-    const u=await nvClip(pos);if(my!==tok||!playing)return;
-    for(let k=1;k<=4;k++)if(pos+k<S.length)nvClip(pos+k).catch(()=>{});
-    nvA.src=u;nvA.defaultPlaybackRate=nvA.playbackRate=db.set.rate;nvA.onended=()=>{nvTrim();advance(my)};
-    await nvA.play();nvUi();
+    const c=chunkFor(pos),pr=nvClip(c),tm=setTimeout(()=>toast('Preparing audio…'),700);
+    const clip=await pr;clearTimeout(tm);if(my!==tok||!playing)return;
+    const offs=offsets(c,clip),start=offs[pos-c[0]];
+    if(NV.url)URL.revokeObjectURL(NV.url);NV.url=URL.createObjectURL(clip.blob);
+    nvA.onloadedmetadata=()=>{try{nvA.currentTime=start}catch(e){}};
+    nvA.src=NV.url;nvA.defaultPlaybackRate=nvA.playbackRate=db.set.rate;
+    nvA.ontimeupdate=()=>{if(my!==tok)return;const t=nvA.currentTime;let j=0;while(j+1<offs.length&&offs[j+1]<=t)j++;if(c[0]+j!==pos){pos=c[0]+j;afterMove()}};
+    nvA.onended=()=>{if(my!==tok||!playing)return;nvDone(c);if(c[1]>=S.length-1){stop();toast('End of document');return}pos=c[1]+1;afterMove();nvSpeak(my)};
+    await nvA.play();nvUi();nvFill(my);
   }catch(e){if(my===tok&&playing){toast('Natural voice error; switching to built-in');db.set.nvOn=false;save();nvUi();speak()}}
+}
+async function nvPrepare(){
+  if(NV.prepping){NV.prepStop=true;return}
+  if(!NV.ready){toast('Turn on the natural voice first');return}
+  NV.prepping=true;NV.prepStop=false;const goal=600;let c=chunkFor(pos),got=0;
+  while(c&&!NV.prepStop&&got<goal){const clip=await nvClip(c).catch(()=>null);if(!clip)break;got+=clip.speech+clip.pad;$('#prepBtn').textContent=`Preparing ${(got/60).toFixed(1)} of 10 min (tap to stop)`;c=nextChunk(c)}
+  NV.prepping=false;nvUi();toast(`Prepared ${(got/60).toFixed(1)} min from here`);
 }
 function nvUi(){
   const b=$('#nvBtn');if(!b)return;
@@ -467,14 +509,20 @@ function nvUi(){
   else if(!db.set.nvDown)b.textContent='Download natural voice (~90 MB)';
   else b.textContent=db.set.nvOn?'Natural voice: ON (tap to turn off)':'Natural voice: OFF (tap to turn on)';
   b.disabled=NV.loading;
-  $('#nvVoice').value=db.set.nvVoice||'bm_fable';
-  const n=$('#nvNote');if(!NV.failed)n.textContent=NV.ready&&NV.rtf?`Voice speed here: ${NV.rtf.toFixed(1)}× real time${NV.rtf<1?' (too slow for smooth playback; use the built-in voice)':''}. Works offline once downloaded.`:db.set.nvDown?'Downloaded. Works offline.':'One-time download over Wi-Fi. Then it works offline.';
+  $('#nvVoice').value=db.set.nvVoice||'bm_fable';$('#nvPace').value=String(pace());
+  if(!NV.prepping)$('#prepBtn').textContent='Prepare next 10 min';
+  const n=$('#nvNote');if(!NV.failed)n.textContent=NV.ready&&NV.rtf?`Voice speed here: ${NV.rtf.toFixed(1)}× real time${NV.rtf<1?' — slower than real time here, so tap "Prepare next 10 min" before you start listening':''}. Works offline once downloaded.`:db.set.nvDown?'Downloaded. Works offline.':'One-time download over Wi-Fi. Then it works offline.';
 }
 $('#nvBtn').onclick=()=>{
   if(!db.set.nvDown){nvLoad();return}
   db.set.nvOn=!db.set.nvOn;save();nvUi();if(db.set.nvOn&&!NV.ready)nvLoad();if(playing)speak();
 };
-$('#nvVoice').onchange=e=>{db.set.nvVoice=e.target.value;save();NV.clips.clear();if(playing)speak()};
+$('#nvVoice').onchange=e=>{db.set.nvVoice=e.target.value;save();if(playing)speak()};
+$('#nvPace').onchange=e=>{db.set.nvPace=+e.target.value;save();if(playing)speak()};
+$('#prepBtn').onclick=nvPrepare;
+$('#clearPrep').onclick=cClearAll;
+$('#lexBtn').onclick=()=>{$('#lexTa').value=db.set.lex||'';sheet('lexSheet')};
+$('#lexSave').onclick=()=>{db.set.lex=$('#lexTa').value;save();closeSheets();if(playing)speak();toast('Pronunciations saved')};
 if(db.set.nvDown&&db.set.nvOn)setTimeout(nvLoad,1500);
 
 function play(){if(!syn&&!NT()&&!db.set.nvOn){toast('Speech is not supported in this browser');return}
