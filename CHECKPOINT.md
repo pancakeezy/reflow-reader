@@ -1,0 +1,9 @@
+# Checkpoints (update as work lands)
+
+- [x] CP1 — Web prototype: library, reader, bookmarks, listen, original page, saved position (index.html)
+- [x] CP2 — Persist imported PDFs (IndexedDB) so Original PDF survives restarts; Media Session lock-screen controls; manifest + service worker (installable, offline shell)
+- [x] CP3 — Native wrapper scaffold (Capacitor): config, background-audio notes, BUILD.md, real-phone test script
+- Not possible on this machine: compile/run native (no Node, no Android SDK, Windows can't build iOS). Needs user's machine or a Mac / cloud build.
+- Not done: custom/tuned voice (needs a bundled neural TTS model; separate work).
+- [x] CP4 — Cloud build scaffold (Capacitor + GitHub Actions macOS, simulator build only; signing/TestFlight not written). Native speech branch in index.html. All UNTESTED.
+- [x] CP5 — Repo pancakeezy/reflow-reader (private) created; ios workflow run #2 on macos-latest = Success (1m 6s, simulator build). macos-14 label failed. Next: signing/TestFlight (needs Apple Developer account), lock-screen controls, voice.

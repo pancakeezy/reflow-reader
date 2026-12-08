@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Reflow Reader — prototype</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="theme-color" content="#efe3c8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,600;1,400&family=Literata:ital,wght@0,400;0,600;1,400&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#fbf7ef;--fg:#2a2622;--mut:#7b7266;--card:#f1eadc;--acc:#8a3b2e;--line:#ddd2bd;--hl:#f3dfa6;--font:'EB Garamond',Georgia,serif;--fs:21px;--lh:1.6}
+[data-theme=dark]{--bg:#14120f;--fg:#d9d2c4;--mut:#8d857a;--card:#201d19;--acc:#d98b6c;--line:#33302a;--hl:#4a3f22}
+[data-theme=sepia]{--bg:#efe3c8;--fg:#3a2f20;--mut:#85755b;--card:#e5d6b4;--acc:#7a3420;--line:#cdbb93;--hl:#e3c97c}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#0d0d0d;font-family:Inter,system-ui,sans-serif}
+#phone{position:relative;width:100%;max-width:420px;height:100vh;max-height:880px;margin:0 auto;background:var(--bg);color:var(--fg);overflow:hidden}
+@media(min-width:500px){#phone{margin-top:calc((100vh - min(100vh,880px))/2);border-radius:28px;box-shadow:0 0 0 8px #222}}
+.screen{position:absolute;inset:0;display:none;flex-direction:column}
+.screen.on{display:flex}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.btn{min-height:48px;min-width:48px;padding:0 18px;border-radius:14px;background:var(--card);border:1px solid var(--line);font-weight:600;font-size:15px;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.btn.pri{background:var(--acc);color:#fff;border-color:var(--acc)}
+.top{display:flex;align-items:center;gap:4px;padding:10px 8px;border-bottom:1px solid var(--line);background:var(--bg);flex:none}
+.top h1{font-size:17px;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 6px}
+.ib{width:48px;height:48px;border-radius:12px;font-size:12px;font-weight:600;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;color:var(--fg)}
+.ib b{font-size:20px;line-height:1}
+.tag{font-size:10px;letter-spacing:.06em;text-transform:uppercase;background:#e2a400;color:#000;border-radius:5px;padding:2px 6px;font-weight:700;display:inline-block}
+.scroll{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch}
+/* library */
+.lib-h{padding:22px 20px 6px}.lib-h h1{font:600 30px/1.1 'EB Garamond',serif;margin:0}
+.cont{margin:12px 16px;padding:16px;border-radius:18px;background:var(--card);border:1px solid var(--line)}
+.cont .t{font:600 22px 'EB Garamond',serif;margin:2px 0 4px}.cont .s{color:var(--mut);font-size:13px;margin-bottom:12px}
+.bar{height:5px;background:var(--line);border-radius:3px;overflow:hidden;margin:8px 0 12px}.bar i{display:block;height:100%;background:var(--acc)}
+.row{display:flex;gap:10px}.row .btn{flex:1}
+.item{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:12px 16px;min-height:64px;border-bottom:1px solid var(--line)}
+.cover{width:42px;height:56px;border-radius:5px;background:var(--acc);color:#fff;font:600 18px 'EB Garamond',serif;display:flex;align-items:center;justify-content:center;flex:none;opacity:.9}
+.item .m{flex:1;min-width:0}.item .m b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.item .m span{font-size:12px;color:var(--mut)}
+.empty{text-align:center;padding:44px 28px;color:var(--mut)}.empty h2{color:var(--fg);font:600 24px 'EB Garamond',serif}
+.demo{padding:14px 16px 90px;color:var(--mut);font-size:12px}.demo .row{flex-wrap:wrap;margin-top:8px}.demo .btn{min-height:44px;font-size:12px;flex:none;padding:0 12px}
+.fab{position:absolute;right:16px;bottom:18px;box-shadow:0 4px 14px #0005}
+/* reader */
+#rd{flex:1;overflow-y:auto;padding:22px 24px 140px;font-family:var(--font);font-size:var(--fs);line-height:var(--lh);hyphens:auto;-webkit-hyphens:auto;overflow-wrap:break-word}
+#rd h2{font:600 1.35em/1.25 var(--font);margin:1.6em 0 .6em;text-align:left}
+#rd h2.doc{font-size:1.7em;margin-top:.4em}
+#rd p{margin:0 0 .9em;text-align:left}
+#rd p.f::first-letter{font-size:2.6em;float:left;line-height:.85;padding:.06em .08em 0 0;color:var(--acc)}
+.s{border-radius:3px;transition:background .2s}.s.cur{background:var(--hl)}.s.bm{box-shadow:inset 3px 0 0 var(--acc);padding-left:3px;margin-left:-6px}
+.pgmark{font:600 11px Inter,sans-serif;color:var(--mut);letter-spacing:.08em;text-transform:uppercase;margin:1.4em 0 .5em;border-top:1px dashed var(--line);padding-top:6px}
+.chrome{transition:transform .2s,opacity .2s}.hide-chrome .top{transform:translateY(-100%);opacity:0;position:absolute;left:0;right:0;z-index:5}
+.dock{position:absolute;left:0;right:0;bottom:0;padding:8px 12px 14px;background:linear-gradient(transparent,var(--bg) 30%);display:flex;gap:8px;align-items:center}
+.hide-chrome .dock{transform:translateY(110%);opacity:0}
+.dock .btn{flex:1}
+.prog{position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--line)}.prog i{display:block;height:100%;background:var(--acc)}
+/* sheets */
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);border-radius:22px 22px 0 0;padding:16px 18px 26px;box-shadow:0 -10px 30px #0006;z-index:20;display:none;max-height:75%;overflow:auto}
+.sheet.on{display:block}.sheet h3{margin:0 0 10px;font-size:16px}
+.scrim{position:absolute;inset:0;background:#0006;z-index:19;display:none}.scrim.on{display:block}
+.ctl{display:flex;align-items:center;gap:10px;margin:10px 0}.ctl label{width:84px;font-size:13px;color:var(--mut)}
+.seg{display:flex;gap:6px;flex:1}.seg .btn{flex:1;min-height:44px;padding:0 6px;font-size:14px}.seg .btn.sel{background:var(--acc);color:#fff;border-color:var(--acc)}
+input[type=range]{flex:1;height:44px;accent-color:var(--acc)}
+select{flex:1;min-height:44px;border-radius:10px;background:var(--card);color:var(--fg);border:1px solid var(--line);padding:0 8px;font:inherit;font-size:14px}
+.bmrow{display:flex;align-items:center;border-bottom:1px solid var(--line)}.bmrow .go{flex:1;text-align:left;padding:10px 4px;min-height:56px}.bmrow .go small{display:block;color:var(--mut);font-size:12px}
+/* listen */
+#ls{background:var(--bg)}
+.lcard{flex:1;overflow-y:auto;padding:24px 26px;font-family:var(--font);font-size:25px;line-height:1.5}
+.lcard .ctx{color:var(--mut)}.lcard .nowp{background:var(--hl);border-radius:4px}
+.lctl{padding:10px 16px 22px;border-top:1px solid var(--line);background:var(--card)}
+.tport{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:8px 0}
+.tp{width:76px;height:76px;border-radius:50%;background:var(--acc);color:#fff;font-size:32px}
+.tp2{width:64px;height:64px;border-radius:50%;background:var(--bg);border:1px solid var(--line);font-size:11px;font-weight:600;display:flex;flex-direction:column;align-items:center;justify-content:center}.tp2 b{font-size:20px}
+.speeds{display:flex;gap:6px}.speeds .btn{flex:1;min-height:44px;padding:0;font-size:14px}.speeds .sel{background:var(--acc);color:#fff;border-color:var(--acc)}
+.note{font-size:11px;color:var(--mut);margin-top:8px;line-height:1.4}
+/* original */
+.orig{position:absolute;inset:0;background:#2b2b2b;z-index:30;display:none;flex-direction:column}.orig.on{display:flex}
+.orig .top{background:#1c1c1c;color:#eee;border-color:#000}.orig .ib{color:#eee}
+.page{background:#fff;color:#111;margin:14px auto;width:min(92%,340px);aspect-ratio:8.5/11;box-shadow:0 4px 20px #000a;padding:22px 20px;font:9px/1.35 'Times New Roman',serif;overflow:hidden;position:relative}
+.page canvas{width:100%;height:auto;display:block}.page .cols{columns:2;column-gap:14px;text-align:justify}.page h4{margin:0 0 6px;font-size:13px}
+.lock{position:absolute;inset:0;z-index:40;display:none;flex-direction:column;align-items:center;background:linear-gradient(#1b2a44,#0b0f1a);color:#fff;padding:60px 24px 30px;text-align:center}.lock.on{display:flex}
+.lock .time{font:300 76px/1 Inter;margin-top:10px}.lock .np{margin-top:auto;width:100%;background:#fff2;border-radius:20px;padding:14px;backdrop-filter:blur(10px);text-align:left}
+.lock .np .tport{margin:6px 0 0}.lock .np button{font-size:26px;width:56px;height:56px}
+.toast{position:absolute;left:50%;bottom:96px;transform:translateX(-50%);background:#000d;color:#fff;border-radius:20px;padding:10px 16px;font-size:13px;z-index:60;opacity:0;pointer-events:none;transition:.25s}.toast.on{opacity:1}
+.prog-ov{position:absolute;inset:0;background:var(--bg);z-index:25;display:none;flex-direction:column;align-items:center;justify-content:center;padding:40px;text-align:center}.prog-ov.on{display:flex}
+.prog-ov .bar{width:100%}
+</style>
+</head>
+<body>
+<div id="phone" data-theme="light">
+
+<!-- LIBRARY -->
+<section id="lib" class="screen on">
+  <div class="lib-h"><h1>Library</h1><div style="margin-top:6px"><span class="tag">Prototype</span> <span style="font-size:12px;color:var(--mut)">on-device only · no account · no upload</span></div></div>
+  <div class="scroll" id="libBody"></div>
+  <button class="btn pri fab" id="importBtn" aria-label="Import a PDF from Files">＋ Import PDF</button>
+  <input type="file" id="file" accept="application/pdf" hidden>
+  <div class="prog-ov" id="importOv"><h2 style="font:600 24px 'EB Garamond',serif;margin:0 0 6px" id="impTitle">Importing…</h2><div class="bar"><i id="impBar" style="width:0"></i></div><div id="impTxt" style="color:var(--mut);font-size:14px"></div><button class="btn" id="impCancel" style="margin-top:18px">Cancel</button></div>
+</section>
+
+<!-- READER -->
+<section id="rdr" class="screen">
+  <div class="top chrome">
+    <button class="ib" id="bkLib" aria-label="Back to library"><b>‹</b>Library</button>
+    <h1 id="rTitle"></h1>
+    <button class="ib" id="bkAdd" aria-label="Add or remove bookmark here"><b id="bkIco">☆</b>Mark</button>
+    <button class="ib" id="bkList" aria-label="Bookmarks list"><b>≡</b>Marks</button>
+    <button class="ib" id="setBtn" aria-label="Text settings"><b style="font-family:serif">Aa</b>Text</button>
+  </div>
+  <div id="rd" tabindex="0"></div>
+  <div class="dock chrome">
+    <button class="btn" id="origBtn" aria-label="Open original PDF page">📄 Original PDF</button>
+    <button class="btn pri" id="listenBtn" aria-label="Listen from here">▶ Listen</button>
+  </div>
+  <div class="prog"><i id="rProg"></i></div>
+</section>
+
+<!-- LISTEN -->
+<section id="ls" class="screen">
+  <div class="top">
+    <button class="ib" id="lsBack" aria-label="Back to reading"><b>‹</b>Read</button>
+    <h1 id="lTitle" style="text-align:center"></h1>
+    <button class="ib" id="lockBtn" aria-label="Preview lock screen (simulated)"><b>🔒</b>Lock</button>
+  </div>
+  <div class="lcard" id="lcard"></div>
+  <div class="lctl">
+    <div class="bar" style="margin:0 0 6px"><i id="lProg" style="width:0"></i></div>
+    <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--mut)"><span id="lPos"></span><span id="lPg"></span></div>
+    <div class="tport">
+      <button class="tp2" id="prevP" aria-label="Previous paragraph"><b>⏮</b>Para</button>
+      <button class="tp2" id="back" aria-label="Back one sentence"><b>⟲</b>Back</button>
+      <button class="tp" id="play" aria-label="Play">▶</button>
+      <button class="tp2" id="fwd" aria-label="Forward one sentence"><b>⟳</b>Next</button>
+      <button class="tp2" id="nextP" aria-label="Next paragraph"><b>⏭</b>Para</button>
+    </div>
+    <div class="speeds" id="speeds" role="group" aria-label="Speed"></div>
+    <div class="ctl" style="margin:8px 0 0"><label for="voice">Voice</label><select id="voice"></select></div>
+    <div class="note"><span class="tag">Simulated</span> Uses your browser's built-in speech. The native app would use a bundled, tuned voice, with screen-off playback and lock-screen controls.</div>
+  </div>
+</section>
+
+<!-- ORIGINAL -->
+<div class="orig" id="orig">
+  <div class="top"><button class="ib" id="origClose" aria-label="Close original"><b>✕</b>Close</button><h1 id="origT">Original</h1><button class="ib" id="opPrev" aria-label="Previous page"><b>‹</b>Prev</button><button class="ib" id="opNext" aria-label="Next page"><b>›</b>Next</button></div>
+  <div class="scroll" id="origBody"></div>
+</div>
+
+<!-- LOCK -->
+<div class="lock" id="lock">
+  <span class="tag">Simulated lock screen</span>
+  <div class="time" id="lockTime">9:41</div>
+  <div style="opacity:.7;margin-top:6px">Tap anywhere above to unlock</div>
+  <div class="np"><div style="font-size:12px;opacity:.7">Reflow Reader</div><b id="lkT"></b><div class="tport" style="justify-content:center;gap:20px"><button id="lkB" aria-label="Back">⟲</button><button id="lkP" aria-label="Play or pause">⏸</button><button id="lkF" aria-label="Forward">⟳</button></div></div>
+</div>
+
+<!-- SHEETS -->
+<div class="scrim" id="scrim"></div>
+<div class="sheet" id="setSheet">
+  <h3>Reading settings</h3>
+  <div class="ctl"><label>Text size</label><button class="btn" id="fsM" aria-label="Smaller text">A−</button><input type="range" id="fs" min="16" max="34" step="1" aria-label="Text size"><button class="btn" id="fsP" aria-label="Larger text">A+</button></div>
+  <div class="ctl"><label for="lh">Line spacing</label><input type="range" id="lh" min="1.3" max="2.1" step=".05"></div>
+  <div class="ctl"><label>Theme</label><div class="seg" id="themeSeg"></div></div>
+  <div class="ctl"><label>Font</label><div class="seg" id="fontSeg"></div></div>
+  <div class="note">Font is a free literary serif (EB Garamond / Literata) chosen to feel like a web-novel reader. It is not copied from any specific book app.</div>
+</div>
+<div class="sheet" id="bmSheet"><h3>Bookmarks</h3><div id="bmList"></div></div>
+<div class="toast" id="toast"></div>
+</div>
+
+<script>
+'use strict';
+const $=s=>document.querySelector(s);
+const phone=$('#phone');
+const LS='rr.v1';
+let db=JSON.parse(localStorage.getItem(LS)||'null')||{docs:{},order:[],set:{theme:'sepia',font:'EB Garamond',fs:21,lh:1.6,rate:1,voice:''}};
+const save=()=>{try{localStorage.setItem(LS,JSON.stringify(db))}catch(e){toast('Storage full')}};
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),1800)}
+
+/* ---------- sample doc (original text written for this prototype) ---------- */
+const SAMPLE={id:'sample',title:'The Lantern Archive (sample)',author:'Sample text',pages:[
+{n:1,blocks:[{t:'h',x:'The Lantern Archive'},{t:'h2',x:'Chapter One: The Quiet Reading Room'},
+{t:'p',x:'The rain had followed Mara Vale from the harbour to the archive door. She shook out her coat on the step and listened. Somewhere inside, a clock was ticking, though the building had been closed for eleven years.'},
+{t:'p',x:'The key turned on the second try. Dust rose in the lantern light and settled again, slowly, as if it had been waiting for permission. "Hello?" she said, and felt foolish. Nobody answered, but the ticking grew a little louder.'}]},
+{n:2,blocks:[{t:'p',x:'Rows of shelves ran into the dark. Each one carried a brass label, and each label named a year that no longer existed in any calendar she knew. She walked slowly, trailing a hand along the spines. The leather was cold and faintly damp.'},
+{t:'h2',x:'The Ledger'},
+{t:'p',x:'At the far end stood a single desk, and on it lay a ledger bound in grey cloth. The page was open. In a neat hand, someone had written her name, then the date of her arrival, then a line that made her stop breathing for a moment: the date was tomorrow.'},
+{t:'p',x:'She read it again. The ink was still wet. Behind her, very softly, a shelf shifted, and the ticking stopped.'}]},
+{n:3,blocks:[{t:'p',x:'Mara did not run. Running, she had learned, only taught a place where you were afraid. Instead she closed the ledger, set her lantern on the desk, and said, in the steadiest voice she could find, "I came to read. Show me what I am allowed to read."'},
+{t:'p',x:'For a long moment nothing happened. Then the lantern flame leaned toward the nearest shelf, as though it were pointing, and a single book slid forward an inch, offering itself to her hand.'},
+{t:'h2',x:'Chapter Two: What the Book Said'},
+{t:'p',x:'The first sentence was her own mother\'s handwriting. The second was a map of a street she had never visited. By the third page she understood that the archive did not keep the past at all. It kept what was about to be remembered.'}]}
+]};
+
+/* ---------- document model ---------- */
+let doc=null,S=[],BLK=[];   // S: sentences {t,b,pg}; BLK: blocks {k,from,to,pg}
+const SPLIT=/(?<=[.!?…]["”')\]]?)\s+(?=["“'(\[]?[A-Z0-9])/;
+function build(d){
+  doc=d;S=[];BLK=[];
+  d.pages.forEach(pg=>pg.blocks.forEach(b=>{
+    const from=S.length;
+    if(b.t==='p'){b.x.split(SPLIT).forEach(t=>t.trim()&&S.push({t:t.trim(),b:BLK.length,pg:pg.n}))}
+    else S.push({t:b.x,b:BLK.length,pg:pg.n});
+    BLK.push({k:b.t,from,to:S.length-1,pg:pg.n});
+  }));
+}
+const meta=id=>db.docs[id];
+function loadDoc(id){
+  if(id==='sample')return SAMPLE;
+  try{return JSON.parse(localStorage.getItem('rr.doc.'+id))}catch(e){return null}
+}
+
+/* ---------- library ---------- */
+let simEmpty=false;
+function ensureSample(){if(!db.docs.sample){db.docs.sample={id:'sample',title:SAMPLE.title,pages:SAMPLE.pages.length,pos:0,bm:[],last:0,total:countS(SAMPLE)}}}
+function countS(d){let n=0;d.pages.forEach(p=>p.blocks.forEach(b=>n+=b.t==='p'?b.x.split(SPLIT).length:1));return n}
+function renderLib(){
+  const b=$('#libBody');const ids=simEmpty?[]:db.order.filter(i=>db.docs[i]).sort((a,c)=>db.docs[c].last-db.docs[a].last);
+  let h='';
+  if(!ids.length){
+    h+=`<div class="empty"><div style="font-size:54px">📚</div><h2>Your library is empty</h2><p>Import a PDF with selectable text from your Files app. Everything stays on this device.</p><button class="btn pri" data-a="imp">Import a PDF</button><br><br><button class="btn" data-a="sample">Try the sample document</button></div>`;
+  }else{
+    const m=db.docs[ids[0]],pct=Math.round(m.pos/Math.max(1,m.total-1)*100);
+    h+=`<div class="cont"><div class="s" style="font-size:12px;color:var(--mut)">MOST RECENT</div><div class="t">${esc(m.title)}</div><div class="s">${pct}% · ${m.bm.length} bookmark${m.bm.length==1?'':'s'}</div><div class="bar"><i style="width:${pct}%"></i></div><div class="row"><button class="btn pri" data-a="open" data-id="${m.id}">Continue</button><button class="btn" data-a="listen" data-id="${m.id}">▶ Listen</button></div></div>`;
+    h+=`<div style="padding:8px 20px 4px;font-size:12px;color:var(--mut)">ALL DOCUMENTS</div>`;
+    ids.forEach(i=>{const m=db.docs[i];h+=`<button class="item" data-a="open" data-id="${i}"><div class="cover">${esc(m.title[0])}</div><div class="m"><b>${esc(m.title)}</b><span>${m.pages} pages · ${Math.round(m.pos/Math.max(1,m.total-1)*100)}% read</span></div><span style="color:var(--mut)">›</span></button>`});
+    if(!ids.includes('sample'))h+=`<button class="item" data-a="sample"><div class="cover" style="background:var(--mut)">S</div><div class="m"><b>Add the sample document</b><span>Try the flow first</span></div></button>`;
+  }
+  h+=`<div class="demo"><span class="tag">Simulated states</span> Preview screens you'd rarely hit:<div class="row"><button class="btn" data-a="simEmpty">Toggle empty library</button><button class="btn" data-a="simProg">Import progress</button><button class="btn" data-a="simBad">Unreadable (scanned) PDF</button></div></div>`;
+  b.innerHTML=h;
+}
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+$('#libBody').addEventListener('click',e=>{
+  const t=e.target.closest('[data-a]');if(!t)return;const a=t.dataset.a,id=t.dataset.id;
+  if(a==='imp')$('#file').click();
+  else if(a==='sample'){ensureSample();if(!db.order.includes('sample'))db.order.push('sample');db.docs.sample.last=Date.now();save();simEmpty=false;openDoc('sample')}
+  else if(a==='open')openDoc(id);
+  else if(a==='listen'){openDoc(id,true)}
+  else if(a==='simEmpty'){simEmpty=!simEmpty;renderLib()}
+  else if(a==='simProg')fakeProgress();
+  else if(a==='simBad')unreadable('sample-scan.pdf',null);
+});
+$('#importBtn').onclick=()=>$('#file').click();
+
+/* import progress overlay */
+let cancelImp=false;
+function showImp(title,pct,txt){$('#importOv').classList.add('on');$('#impTitle').textContent=title;$('#impBar').style.width=pct+'%';$('#impTxt').textContent=txt}
+$('#impCancel').onclick=()=>{cancelImp=true;$('#importOv').classList.remove('on')};
+function fakeProgress(){cancelImp=false;let p=0;const iv=setInterval(()=>{if(cancelImp)return clearInterval(iv);p+=8;showImp('Importing (simulated)',p,`Reading page ${Math.ceil(p/100*40)} of 40`);if(p>=100){clearInterval(iv);$('#importOv').classList.remove('on');toast('Simulation finished')}},160)}
+function unreadable(name,file){
+  $('#importOv').classList.add('on');$('#impTitle').textContent='No selectable text';
+  $('#impBar').parentElement.style.display='none';
+  $('#impTxt').innerHTML=`<b>${esc(name)}</b> looks like a scanned image. It probably needs OCR (text recognition) before it can be reflowed or read aloud.${file?'':'<br><br><span class="tag">Simulated</span>'}`;
+  $('#impCancel').textContent='Close';
+  let ob=$('#impOpen');if(!ob){ob=document.createElement('button');ob.id='impOpen';ob.className='btn pri';ob.style.marginTop='10px';$('#importOv').insertBefore(ob,$('#impCancel'))}
+  ob.textContent='Open original PDF';ob.onclick=()=>{$('#importOv').classList.remove('on');if(file)openOriginalFile(file);else toast('Would open the original PDF in the viewer')};
+  $('#impCancel').onclick=()=>{$('#importOv').classList.remove('on');$('#impBar').parentElement.style.display='';$('#impCancel').textContent='Cancel';$('#impCancel').onclick=()=>{cancelImp=true;$('#importOv').classList.remove('on')};ob.remove()};
+}
+
+/* ---------- real PDF import via pdf.js ---------- */
+let pdfjs=null,PDFS={};
+function loadPdfJs(){return new Promise((res,rej)=>{if(window.pdfjsLib)return res(window.pdfjsLib);const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';s.onload=()=>{pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';res(pdfjsLib)};s.onerror=()=>rej(new Error('pdf.js failed to load'));document.head.appendChild(s)})}
+$('#file').onchange=async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;cancelImp=false;
+  showImp('Importing',2,'Opening '+f.name);
+  try{
+    const lib=await loadPdfJs();const buf=await f.arrayBuffer();
+    const pdf=await lib.getDocument({data:buf.slice(0)}).promise;
+    const pages=[];let chars=0;
+    for(let n=1;n<=pdf.numPages;n++){
+      if(cancelImp)return;
+      showImp('Importing',Math.round(n/pdf.numPages*100),`Reading page ${n} of ${pdf.numPages}`);
+      const tc=await (await pdf.getPage(n)).getTextContent();
+      const blocks=extract(tc.items);blocks.forEach(b=>chars+=b.x.length);
+      pages.push({n,blocks});
+    }
+    $('#importOv').classList.remove('on');
+    if(chars<40*Math.min(3,pdf.numPages)){return unreadable(f.name,{buf,name:f.name})}
+    const id='d'+Date.now(),title=f.name.replace(/\.pdf$/i,'');
+    const d={id,title,pages};
+    try{localStorage.setItem('rr.doc.'+id,JSON.stringify(d))}catch(err){toast('Too large to keep text; open this session only')}
+    PDFS[id]={buf};idbPut(id,buf);
+    db.docs[id]={id,title,pages:pages.length,pos:0,bm:[],last:Date.now(),total:countS(d)};db.order.push(id);save();simEmpty=false;
+    openDoc(id);
+  }catch(err){
+    $('#importOv').classList.remove('on');
+    $('#importOv').classList.add('on');$('#impTitle').textContent="Couldn't open this file";$('#impBar').parentElement.style.display='none';
+    $('#impTxt').textContent=(err&&err.message||'Unknown error')+'. The file may be damaged, password-protected, or you may be offline (the prototype loads pdf.js from a CDN).';
+    $('#impCancel').textContent='Close';$('#impCancel').onclick=()=>{$('#importOv').classList.remove('on');$('#impBar').parentElement.style.display='';$('#impCancel').textContent='Cancel';$('#impCancel').onclick=()=>{cancelImp=true;$('#importOv').classList.remove('on')}};
+  }
+};
+function extract(items){
+  const lines=[];
+  items.forEach(it=>{if(!it.str||!it.str.trim()&&!it.hasEOL)return;const y=it.transform[5],h=Math.abs(it.transform[3])||it.height;
+    let L=lines.find(l=>Math.abs(l.y-y)<h*.4);if(!L){L={y,h,parts:[]};lines.push(L)}L.parts.push({x:it.transform[4],s:it.str,h})});
+  lines.sort((a,b)=>b.y-a.y);
+  lines.forEach(l=>{l.parts.sort((a,b)=>a.x-b.x);l.t=l.parts.map(p=>p.s).join('').replace(/\s+/g,' ').trim();l.h=Math.max(...l.parts.map(p=>p.h))});
+  const L=lines.filter(l=>l.t);if(!L.length)return[];
+  const hs=L.map(l=>l.h).sort((a,b)=>a-b),med=hs[Math.floor(hs.length/2)]||10;
+  const blocks=[];let cur=null,prev=null;
+  L.forEach(l=>{
+    const head=l.h>med*1.25&&l.t.length<90;
+    const gap=prev?prev.y-l.y:0;
+    if(head){blocks.push({t:'h2',x:l.t});cur=null}
+    else if(!cur||gap>med*1.75){cur={t:'p',x:l.t};blocks.push(cur)}
+    else cur.x=cur.x.endsWith('-')?cur.x.slice(0,-1)+l.t:cur.x+' '+l.t;
+    prev=l;
+  });
+  return blocks;
+}
+
+/* ---------- reader ---------- */
+let pos=0,curId=null,playing=false;
+function openDoc(id,thenListen){
+  const d=loadDoc(id);
+  if(!d){toast('This document is missing; re-import it');return}
+  build(d);curId=id;const m=db.docs[id];m.last=Date.now();m.total=S.length;pos=Math.min(m.pos||0,S.length-1);save();
+  $('#rTitle').textContent=d.title;$('#lTitle').textContent=d.title;
+  renderReader();show('rdr');
+  requestAnimationFrame(()=>{scrollToSent(pos,false);updateProg();if(thenListen)startListen()});
+}
+function show(id){document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id===id));if(id==='lib')renderLib()}
+function renderReader(){
+  let h='',pg=0,first=true;
+  BLK.forEach((b,bi)=>{
+    if(b.pg!==pg){pg=b.pg;h+=`<div class="pgmark" data-pg="${pg}">PDF page ${pg}</div>`}
+    let inner='';for(let i=b.from;i<=b.to;i++)inner+=`<span class="s" data-i="${i}">${esc(S[i].t)}</span> `;
+    const k=b.k==='p'?'p':'h2';
+    h+=`<${k}${b.k==='h'?' class="doc"':''}${(k==='p'&&BLK[bi-1]&&BLK[bi-1].k!=='p')?' class="f"':''}>${inner}</${k}>`;
+  });
+  $('#rd').innerHTML=h;applyBm();mark();
+}
+function applyBm(){const bm=db.docs[curId].bm.map(x=>x.i);document.querySelectorAll('#rd .s').forEach(e=>e.classList.toggle('bm',bm.includes(+e.dataset.i)))}
+function mark(){document.querySelectorAll('#rd .s.cur').forEach(e=>e.classList.remove('cur'));if(playing||listenOpen){const e=$(`#rd .s[data-i="${pos}"]`);e&&e.classList.add('cur')}}
+function sEl(i){return $(`#rd .s[data-i="${i}"]`)}
+function scrollToSent(i,smooth=true){const e=sEl(i);if(!e)return;const r=$('#rd');r.scrollTo({top:e.offsetTop-r.clientHeight*.28,behavior:smooth?'smooth':'auto'})}
+function topSentence(){
+  const r=$('#rd'),y=r.getBoundingClientRect().top+r.clientHeight*.18;const els=r.querySelectorAll('.s');
+  let lo=0,hi=els.length-1;while(lo<hi){const m=(lo+hi)>>1;if(els[m].getBoundingClientRect().bottom<y)lo=m+1;else hi=m}return +els[lo].dataset.i;
+}
+let sv;function persist(){const m=db.docs[curId];if(!m)return;m.pos=pos;m.last=Date.now();save()}
+$('#rd').addEventListener('scroll',()=>{if(playing)return;clearTimeout(sv);sv=setTimeout(()=>{pos=topSentence();updateProg();persist()},250)});
+function updateProg(){const p=pos/Math.max(1,S.length-1)*100;$('#rProg').style.width=p+'%';$('#lProg').style.width=p+'%';$('#lPos').textContent=Math.round(p)+'% through';$('#lPg').textContent='PDF page '+S[pos].pg+' of '+doc.pages.length;$('#bkIco').textContent=db.docs[curId].bm.some(x=>x.i===pos)?'★':'☆'}
+// tap anywhere in text (margins included) toggles controls
+let moved=0,sx=0,sy=0;
+$('#rd').addEventListener('pointerdown',e=>{sx=e.clientX;sy=e.clientY;moved=0});
+$('#rd').addEventListener('pointermove',e=>{moved=Math.max(moved,Math.abs(e.clientX-sx)+Math.abs(e.clientY-sy))});
+$('#rd').addEventListener('click',e=>{if(moved>8)return;const s=e.target.closest('.s');if(s&&e.detail===2){pos=+s.dataset.i;persist();updateProg();toast('Position set here');return}$('#rdr').classList.toggle('hide-chrome')});
+$('#bkLib').onclick=()=>{stop();persist();show('lib')};
+$('#bkAdd').onclick=()=>{
+  if(!playing)pos=topSentence();const m=db.docs[curId],ix=m.bm.findIndex(x=>x.i===pos);
+  if(ix>=0){m.bm.splice(ix,1);toast('Bookmark removed')}else{m.bm.push({i:pos,t:S[pos].t.slice(0,80),pg:S[pos].pg,at:Date.now()});toast('Bookmarked')}
+  save();applyBm();updateProg()};
+$('#bkList').onclick=()=>{
+  const m=db.docs[curId];$('#bmList').innerHTML=m.bm.length?m.bm.sort((a,b)=>a.i-b.i).map(x=>`<div class="bmrow"><button class="go" data-go="${x.i}">${esc(x.t)}…<small>PDF page ${x.pg}</small></button><button class="ib" data-del="${x.i}" aria-label="Delete bookmark"><b>🗑</b></button></div>`).join(''):'<div class="note" style="font-size:14px">No bookmarks yet. Tap ☆ Mark while reading.</div>';sheet('bmSheet')};
+$('#bmList').onclick=e=>{const g=e.target.closest('[data-go]'),d=e.target.closest('[data-del]');
+  if(g){pos=+g.dataset.go;closeSheets();scrollToSent(pos);persist();updateProg()}
+  if(d){const m=db.docs[curId];m.bm=m.bm.filter(x=>x.i!==+d.dataset.del);save();applyBm();$('#bkList').click()}};
+
+/* sheets & settings */
+function sheet(id){$('#scrim').classList.add('on');$('#'+id).classList.add('on')}
+function closeSheets(){$('#scrim').classList.remove('on');document.querySelectorAll('.sheet').forEach(s=>s.classList.remove('on'))}
+$('#scrim').onclick=closeSheets;$('#setBtn').onclick=()=>sheet('setSheet');
+const THEMES=[['light','Light'],['sepia','Sepia'],['dark','Dark']],FONTS=[['EB Garamond','Garamond'],['Literata','Literata'],['Georgia','Georgia']];
+function applySet(){const s=db.set;phone.dataset.theme=s.theme;const r=document.documentElement.style;r.setProperty('--fs',s.fs+'px');r.setProperty('--lh',s.lh);r.setProperty('--font',`'${s.font}',Georgia,serif`);
+  $('#fs').value=s.fs;$('#lh').value=s.lh;
+  $('#themeSeg').innerHTML=THEMES.map(([v,l])=>`<button class="btn${s.theme===v?' sel':''}" data-th="${v}">${l}</button>`).join('');
+  $('#fontSeg').innerHTML=FONTS.map(([v,l])=>`<button class="btn${s.font===v?' sel':''}" data-ft="${v}">${l}</button>`).join('');save()}
+function keepPlace(fn){const i=playing?pos:(S.length&&curId?topSentence():0);fn();requestAnimationFrame(()=>{if(S.length&&curId)scrollToSent(i,false)})}
+$('#fs').oninput=e=>keepPlace(()=>{db.set.fs=+e.target.value;applySet()});
+$('#fsM').onclick=()=>keepPlace(()=>{db.set.fs=Math.max(16,db.set.fs-1);applySet()});
+$('#fsP').onclick=()=>keepPlace(()=>{db.set.fs=Math.min(34,db.set.fs+1);applySet()});
+$('#lh').oninput=e=>keepPlace(()=>{db.set.lh=+e.target.value;applySet()});
+$('#themeSeg').onclick=e=>{const t=e.target.closest('[data-th]');if(t){db.set.theme=t.dataset.th;applySet()}};
+$('#fontSeg').onclick=e=>{const t=e.target.closest('[data-ft]');if(t)keepPlace(()=>{db.set.font=t.dataset.ft;applySet()})};
+
+/* ---------- original PDF ---------- */
+let opg=1;
+/* PDF bytes persist in IndexedDB so Original PDF works after restarts */
+function idb(){return new Promise((res,rej)=>{const r=indexedDB.open('rr-pdfs',1);r.onupgradeneeded=()=>r.result.createObjectStore('p');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
+async function idbPut(id,buf){try{const d=await idb();d.transaction('p','readwrite').objectStore('p').put(buf,id)}catch(e){}}
+async function idbGet(id){try{const d=await idb();return await new Promise(res=>{const q=d.transaction('p').objectStore('p').get(id);q.onsuccess=()=>res(q.result);q.onerror=()=>res(null)})}catch(e){return null}}
+$('#origBtn').onclick=async()=>{opg=S[playing?pos:topSentence()].pg;if(curId!=='sample'&&!PDFS[curId]){const b=await idbGet(curId);if(b)PDFS[curId]={buf:b}}openOrig()};
+function openOrig(){$('#orig').classList.add('on');drawOrig()}
+async function drawOrig(){
+  const body=$('#origBody');$('#origT').textContent=`Original · page ${opg} of ${doc?doc.pages.length:'?'}`;
+  if(curId&&PDFS[curId]){
+    body.innerHTML='<div class="page"><canvas id="cv"></canvas></div>';
+    try{const lib=await loadPdfJs();const pdf=await lib.getDocument({data:PDFS[curId].buf.slice(0)}).promise;const p=await pdf.getPage(opg);const vp=p.getViewport({scale:1.6});const c=$('#cv');c.width=vp.width;c.height=vp.height;await p.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;$('#origBody .page').style.padding='0'}catch(e){body.innerHTML='<div class="empty">Could not render this page.</div>'}
+  }else{
+    const pg=doc.pages.find(p=>p.n===opg);
+    body.innerHTML=`<div style="text-align:center;margin-top:10px"><span class="tag">Simulated</span> <span style="color:#bbb;font-size:12px">A real import renders the actual PDF page here</span></div><div class="page"><div style="text-align:center;font-size:8px;color:#888;margin-bottom:8px">THE LANTERN ARCHIVE · p. ${opg}</div><div class="cols">${pg.blocks.map(b=>b.t==='p'?`<p style="margin:0 0 5px">${esc(b.x)}</p>`:`<h4>${esc(b.x)}</h4>`).join('')}</div></div>`;
+  }
+}
+function openOriginalFile(f){PDFS['__tmp']={buf:f.buf};const old=curId;curId='__tmp';doc={pages:Array(1).fill(0),title:f.name};opg=1;$('#orig').classList.add('on');drawOrig();$('#origClose').onclick=()=>{curId=old;$('#orig').classList.remove('on');$('#origClose').onclick=closeOrig}}
+const closeOrig=()=>$('#orig').classList.remove('on');
+$('#origClose').onclick=closeOrig;
+$('#opPrev').onclick=()=>{if(opg>1){opg--;drawOrig()}};
+$('#opNext').onclick=()=>{if(opg<(doc.pages.length||1)){opg++;drawOrig()}};
+
+/* ---------- listen ---------- */
+const syn=window.speechSynthesis;let voices=[],tok=0,listenOpen=false;
+const RATES=[0.8,1,1.25,1.5,1.75,2];
+function loadVoices(){
+  voices=(syn?syn.getVoices():[]).filter(v=>/^en/i.test(v.lang));
+  voices.sort((a,b)=>score(b)-score(a));
+  const sel=$('#voice');sel.innerHTML=voices.length?voices.map(v=>`<option value="${esc(v.name)}">${esc(v.name)}${v.localService?' · on-device':' · online'}</option>`).join(''):'<option>No voices available</option>';
+  if(!db.set.voice||!voices.find(v=>v.name===db.set.voice))db.set.voice=voices[0]?voices[0].name:'';
+  sel.value=db.set.voice;
+}
+const score=v=>(v.localService?10:0)+(/natural|neural|premium|enhanced|online/i.test(v.name)?20:0)+(/en-(GB|US)/i.test(v.lang)?3:0);
+if(syn){loadVoices();syn.onvoiceschanged=loadVoices}
+$('#voice').onchange=e=>{db.set.voice=e.target.value;save();if(playing)speak()};
+function renderSpeeds(){$('#speeds').innerHTML=RATES.map(r=>`<button class="btn${db.set.rate===r?' sel':''}" data-r="${r}" aria-label="Speed ${r}x">${r}×</button>`).join('')}
+$('#speeds').onclick=e=>{const b=e.target.closest('[data-r]');if(!b)return;db.set.rate=+b.dataset.r;save();renderSpeeds();if(playing)speak()};
+function renderCard(){
+  const b=BLK[S[pos].b];let h='';const pb=BLK[S[pos].b-1];
+  if(pb&&pb.k==='p'&&S[pos].b-1>=0){h+=`<div class="ctx">${esc(S[pb.to].t)}</div><br>`}
+  for(let i=b.from;i<=b.to;i++)h+=`<span class="${i===pos?'nowp':i<pos?'ctx':''}">${esc(S[i].t)}</span> `;
+  $('#lcard').innerHTML=h;const n=$('#lcard .nowp');n&&n.scrollIntoView({block:'center',behavior:'smooth'});
+}
+function startListen(){listenOpen=true;show('ls');renderSpeeds();renderCard();updateProg();$('#lProg').style.width=pos/Math.max(1,S.length-1)*100+'%';play()}
+$('#listenBtn').onclick=()=>{if(!playing)pos=topSentence();startListen()};
+$('#lsBack').onclick=()=>{listenOpen=false;stop();show('rdr');mark();scrollToSent(pos)};
+// Inside the native iPhone app (Capacitor) use the native speech plugin with the 'playback' audio category so it keeps going with the screen off.
+const NT=()=>window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.TextToSpeech;
+function play(){if(!syn&&!NT()){toast('Speech is not supported in this browser');return}playing=true;ui();speak()}
+function stop(){playing=false;tok++;syn&&syn.cancel();NT()&&NT().stop().catch(()=>{});ui();persist()}
+function advance(my){if(my!==tok||!playing)return;if(pos<S.length-1){pos++;afterMove();speak()}else{stop();toast('End of document')}}
+function ui(){syncMedia();$('#play').textContent=playing?'⏸':'▶';$('#play').setAttribute('aria-label',playing?'Pause':'Play');$('#lkP').textContent=playing?'⏸':'▶'}
+function speak(){
+  tok++;const my=tok;syn&&syn.cancel();
+  if(NT()){NT().stop().catch(()=>{}).then(()=>NT().speak({text:S[pos].t,lang:'en-US',rate:db.set.rate,pitch:1,volume:1,category:'playback'})).then(()=>advance(my)).catch(()=>{});return}
+  const u=new SpeechSynthesisUtterance(S[pos].t);const v=voices.find(v=>v.name===db.set.voice);if(v){u.voice=v;u.lang=v.lang}
+  u.rate=db.set.rate;u.pitch=1;
+  u.onend=()=>advance(my);
+  u.onerror=()=>{};
+  setTimeout(()=>{if(my===tok)syn.speak(u)},60);
+  // headings get a short breath: prepend pause by splitting is native-app work
+}
+/* Lock-screen / headset controls where the browser supports Media Session (full reliability needs the native build) */
+if('mediaSession' in navigator){
+  const ms=navigator.mediaSession,h=(a,f)=>{try{ms.setActionHandler(a,f)}catch(e){}};
+  h('play',()=>{if(!playing)play()});h('pause',()=>{if(playing)stop()});
+  h('previoustrack',()=>go(pos-1));h('nexttrack',()=>go(pos+1));
+  h('seekbackward',()=>go(pos-1));h('seekforward',()=>go(pos+1));
+}
+function syncMedia(){if(!('mediaSession' in navigator)||!doc)return;navigator.mediaSession.metadata=new MediaMetadata({title:doc.title,artist:'Reflow Reader',album:'PDF page '+S[pos].pg});navigator.mediaSession.playbackState=playing?'playing':'paused'}
+function afterMove(){syncMedia();persist();updateProg();mark();scrollToSent(pos);if(listenOpen)renderCard();$('#lkT').textContent=doc.title}
+function go(n){pos=Math.max(0,Math.min(S.length-1,n));afterMove();if(playing)speak()}
+$('#play').onclick=()=>playing?stop():play();
+$('#back').onclick=()=>go(pos-1);$('#fwd').onclick=()=>go(pos+1);
+$('#prevP').onclick=()=>{const b=BLK[S[pos].b];go(pos>b.from?b.from:(BLK[S[pos].b-1]||b).from)};
+$('#nextP').onclick=()=>{const b=BLK[S[pos].b+1];go(b?b.from:pos)};
+$('#lockBtn').onclick=()=>{$('#lkT').textContent=doc.title;$('#lock').classList.add('on')};
+$('#lock').onclick=e=>{if(e.target.closest('.np button')){const id=e.target.closest('button').id;if(id==='lkP')$('#play').click();if(id==='lkB')$('#back').click();if(id==='lkF')$('#fwd').click();return}$('#lock').classList.remove('on')};
+setInterval(()=>{const d=new Date();$('#lockTime').textContent=d.getHours()%12||12+':'+String(d.getMinutes()).padStart(2,'0');$('#lockTime').textContent=(d.getHours()%12||12)+':'+String(d.getMinutes()).padStart(2,'0')},3000);
+// pause when the page is hidden: a web page cannot keep speaking when locked (the native build can)
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&curId){persist()}});
+window.addEventListener('pagehide',()=>{if(curId&&curId!=='__tmp')persist()});
+
+/* ---------- boot ---------- */
+ensureSample();applySet();renderLib();
+if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>

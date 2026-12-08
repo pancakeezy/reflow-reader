@@ -1,0 +1,19 @@
+# Cloud iPhone build on a GitHub macOS runner. UNTESTED. Use it in a repo whose root is this folder (PdfReader as its own repo).
+# Step 1 (no Apple account needed): the simulator build below proves the app compiles.
+# Step 2 (needs a paid Apple Developer account): signing + install on your phone; see BUILD.md "Cloud build".
+name: ios
+on: workflow_dispatch
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm install
+      - run: npm run prepare-www
+      - run: npx cap add ios
+      - run: npx cap sync ios
+      # Background audio: add UIBackgroundModes=audio to Info.plist
+      - run: /usr/libexec/PlistBuddy -c "Add :UIBackgroundModes array" -c "Add :UIBackgroundModes:0 string audio" ios/App/App/Info.plist
+      - run: xcodebuild -workspace ios/App/App.xcworkspace -scheme App -sdk iphonesimulator -configuration Debug CODE_SIGNING_ALLOWED=NO build

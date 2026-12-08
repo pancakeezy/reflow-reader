@@ -1,0 +1,6 @@
+{
+  "appId": "com.example.reflowreader",
+  "appName": "Reflow Reader",
+  "webDir": "www",
+  "ios": { "contentInset": "always" }
+}
