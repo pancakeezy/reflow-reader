@@ -1,7 +1,11 @@
-# Smallest native build: wrap this app with Capacitor
+# Builds
+
+**Official version (1.0):** the web app on GitHub Pages, built by `.github/workflows/pages.yml` (see README.md). Everything below is the optional native wrapper, which would add screen-off playback with the iPhone voice and full lock-screen controls. It needs a paid Apple Developer account to install on a phone, which isn't set up.
+
+## Optional native build: wrap this app with Capacitor
 
 Why: the reader, reflow, bookmarks, and saved position already work in `index.html`. Only two things need native code:
-screen-off playback and lock-screen controls. Not built or run yet: this machine has no Node, no Android SDK, and can't build iOS.
+screen-off playback and lock-screen controls.
 
 ## Steps (on a machine with Node; iOS needs a Mac or a cloud build)
 1. `npm init -y && npm i @capacitor/core @capacitor/cli @capacitor/ios @capacitor/android pdfjs-dist`
@@ -12,7 +16,18 @@ screen-off playback and lock-screen controls. Not built or run yet: this machine
 6. Lock-screen controls: add a small plugin for `MPRemoteCommandCenter` + `MPNowPlayingInfoCenter` (iOS) and a `MediaSession`/foreground service (Android) that sends play/pause/skip events to the JS handlers already in `index.html` (the `mediaSession` block). Verify which maintained plugin covers this before writing one.
 7. Files picker: the HTML `<input type=file>` works inside the iOS/Android web view and opens Files.
 
-## Real-phone test (pass/fail)
+## Real-phone test for the 1.0 web app (pass/fail)
+1. Add to Home Screen, open once online, then turn on Airplane Mode and reopen: the Library loads.
+2. Import a PDF from Files: progress shows, it opens, and it is first in the Library.
+3. Drag text size up and down: the same sentence stays near the top.
+4. Tap Listen: speech starts at that sentence; Back/Next/Para/speed work one-handed.
+5. Leave the app mid-sentence, force-quit it, reopen: you are back in the reader on that sentence.
+6. Go to → Contents lists chapters; Bookmarks lists a mark you placed; both jump correctly.
+7. Tap the page margins: controls toggle there too.
+8. Original PDF shows the right page; zoom works; Read this page jumps the text.
+9. Import a scanned PDF: you get the OCR message and Open original PDF works.
+
+## Real-phone test for the native build (pass/fail)
 1. Import a PDF with selectable text from Files; progress shows; it appears first in the Library.
 2. Open it, drag text size up; the passage you were on stays in view.
 3. Tap Listen; speech starts from the current passage; Back/Next/speed all work one-handed.

@@ -30,9 +30,10 @@ cpSync('manifest.json', 'www/manifest.json');
 cpSync('voice-worker.js', 'www/voice-worker.js');
 cpSync('icon-180.png', 'www/icon-180.png');
 cpSync('icon-512.png', 'www/icon-512.png');
+cpSync('sample.pdf', 'www/sample.pdf');
 
 // Service worker with the full precache list
-const all = ['./index.html', './manifest.json', './fonts.css', './pdf.min.js', './pdf.worker.min.js', './icon-180.png', './icon-512.png', './voice-worker.js', ...files];
+const all = ['./', './index.html', './sample.pdf', './manifest.json', './fonts.css', './pdf.min.js', './pdf.worker.min.js', './icon-180.png', './icon-512.png', './voice-worker.js', ...files];
 let sw = readFileSync('sw.js', 'utf8').replace(/const FILES=.*;/, 'const FILES=' + JSON.stringify(all) + ';');
 sw = sw.replace("const C='rr-shell-v1'", "const C='rr-shell-" + Date.now() + "'");
 writeFileSync('www/sw.js', sw);
